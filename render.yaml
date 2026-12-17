@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: echocare-backend
+    runtime: python
+    plan: free
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_NAME
+        value: echocare_db
+      - key: MONGODB_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: UPLOAD_DIR
+        value: backend/uploads
+      - key: MAX_UPLOAD_SIZE_MB
+        value: "20"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: MPLCONFIGDIR
+        value: /tmp/matplotlib
+      - key: NUMBA_CACHE_DIR
+        value: /tmp/numba_cache
+
+  - type: web
+    name: echocare-frontend
+    runtime: static
+    buildCommand: bash frontend/build.sh
+    staticPublishPath: frontend
+    envVars:
+      - key: ECHOCARE_API_URL
+        sync: false

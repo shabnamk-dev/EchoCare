@@ -1,0 +1,17 @@
+# Production runtime dependencies for EchoCare (FastAPI + MongoDB + EmoSense SVM inference)
+# For CNN training, evaluation plotting, and automated tests, use: pip install -r requirements-training.txt
+
+fastapi==0.168.0
+uvicorn[standard]==0.56.0
+pymongo==4.20.3
+dnspython==2.9.2
+certifi==2026.11.20
+python-dotenv==1.2.4
+python-multipart==0.0.34
+librosa==0.11.0
+soundfile==0.14.0
+av==18.1.1
+numpy==2.4.6
+scikit-learn==1.9.1
+scipy==1.17.1
+joblib==1.6.0

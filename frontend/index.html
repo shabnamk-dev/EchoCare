@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EchoCare — Vocal Expression &amp; Wellbeing Platform</title>
+  <meta
+    name="description"
+    content="EchoCare analyzes speech recordings using EmoSense (SVM & CNN) and MoodMirror timelines to provide vocal emotional expression insights and gentle non-clinical reflections."
+  />
+  <!-- In production static hosting, set content to your deployed Render backend HTTPS URL -->
+  <meta name="echocare-api-url" content="" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header" role="banner">
+    <div class="container header-inner">
+      <a href="#/" class="brand" aria-label="EchoCare Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+            <rect width="32" height="32" rx="9" fill="#1E3F32" />
+            <path d="M7 16H10L12.5 10L15.5 22L18.5 12L21 18L23 16H25" stroke="#FAF7F2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">EchoCare</span>
+          <span class="brand-tag">Vocal Wellbeing</span>
+        </span>
+      </a>
+
+      <button
+        type="button"
+        id="nav-toggle"
+        class="nav-toggle"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="primary-nav"
+      >
+        <span class="nav-toggle-bar"></span>
+        <span class="nav-toggle-bar"></span>
+        <span class="nav-toggle-bar"></span>
+      </button>
+
+      <nav id="primary-nav" class="primary-nav" aria-label="Primary navigation">
+        <a href="#/" class="nav-link" data-route="/">Home</a>
+        <a href="#/dashboard" class="nav-link" data-route="/dashboard">Dashboard</a>
+        <a href="#/analyze" class="nav-link" data-route="/analyze">Analyze Audio</a>
+        <a href="#/results" class="nav-link" data-route="/results">Results</a>
+        <a href="#/history" class="nav-link" data-route="/history">History</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="main-content" tabindex="-1">
+    <div id="status-banner" class="container" aria-live="polite"></div>
+    <div id="app-view" class="app-view"></div>
+  </main>
+
+  <footer class="site-footer" role="contentinfo">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <strong>EchoCare</strong>
+        <p class="footer-note">
+          EchoCare predicts vocal emotional expressions from acoustic speech patterns.
+          It does not know your inner feelings and is not a clinical or diagnostic tool.
+        </p>
+      </div>
+      <div class="footer-meta">
+        <span id="footer-api-indicator" class="api-indicator">API: checking...</span>
+        <button type="button" id="btn-configure-api" class="btn-link">Configure API URL</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- API Endpoint Configuration Modal -->
+  <div id="api-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="api-modal-title">
+    <div class="modal-card">
+      <h2 id="api-modal-title">Backend API Configuration</h2>
+      <p class="muted-text">
+        Set the HTTPS base URL of your deployed EchoCare FastAPI backend (for example,
+        <code>https://echocare-api.onrender.com</code>). Leave blank to use the deployment default.
+      </p>
+      <label for="api-url-input" class="field-label">Backend API Base URL</label>
+      <input
+        id="api-url-input"
+        type="url"
+        class="text-input"
+        placeholder="https://your-echocare-backend.onrender.com"
+      />
+      <div class="modal-actions">
+        <button type="button" id="btn-reset-api" class="btn btn-secondary">Reset Default</button>
+        <button type="button" id="btn-cancel-api" class="btn btn-ghost">Cancel</button>
+        <button type="button" id="btn-save-api" class="btn btn-primary">Save &amp; Reconnect</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/audioRecorder.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/views.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
