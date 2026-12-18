@@ -203,14 +203,57 @@
   "train_speakers": 79,
   "val_speakers": 18,
   "test_speakers": 18,
-  "feature_cache": {
-    "cache_path": "C:\\Users\\NADEEM\\Desktop\\EchoCare\\reports\\cache\\svm_features_cache.npz",
-    "cache_hits": 1056,
-    "newly_extracted": 7442,
-    "corrupted_skipped": 0
+  "cnn_storage_estimate": {
+    "num_samples": 8498,
+    "spectrogram_shape": [
+      1,
+      64,
+      130
+    ],
+    "dtype": "float32",
+    "raw_bytes_per_sample": 33280,
+    "estimated_raw_mb": 270.75,
+    "estimated_disk_mb_with_clusters": 301.35,
+    "available_free_gb": 5.66,
+    "fits_comfortably": true
   },
-  "peak_rss_mb_after_extraction": -1.0,
-  "peak_rss_mb_after_svm_fit": -1.0,
+  "cnn_cache_stats": {
+    "train": {
+      "split": "train",
+      "usable_entries": 5786,
+      "cache_hits": 5786,
+      "newly_generated": 0,
+      "regenerated_stale_or_corrupt": 0,
+      "duplicates_skipped": 0,
+      "corrupted_audio_skipped": 1,
+      "invalidated_reason": null,
+      "manifest_path": "C:\\Users\\NADEEM\\Desktop\\EchoCare\\reports\\cache\\cnn_spectrograms\\manifest.json"
+    },
+    "validation": {
+      "split": "validation",
+      "usable_entries": 1317,
+      "cache_hits": 1317,
+      "newly_generated": 0,
+      "regenerated_stale_or_corrupt": 0,
+      "duplicates_skipped": 0,
+      "corrupted_audio_skipped": 0,
+      "invalidated_reason": null,
+      "manifest_path": "C:\\Users\\NADEEM\\Desktop\\EchoCare\\reports\\cache\\cnn_spectrograms\\manifest.json"
+    },
+    "test": {
+      "split": "test",
+      "usable_entries": 1394,
+      "cache_hits": 1394,
+      "newly_generated": 0,
+      "regenerated_stale_or_corrupt": 0,
+      "duplicates_skipped": 0,
+      "corrupted_audio_skipped": 0,
+      "invalidated_reason": null,
+      "manifest_path": "C:\\Users\\NADEEM\\Desktop\\EchoCare\\reports\\cache\\cnn_spectrograms\\manifest.json"
+    }
+  },
+  "peak_rss_mb_after_cnn_cache": 413.66,
+  "peak_rss_mb_after_cnn_fit": 232.09,
   "rejected_sample_examples": [
     {
       "file": "C:\\Users\\NADEEM\\Desktop\\EchoCare\\dataset\\ravdess\\Actor_01\\03-01-02-01-01-01-01.wav",

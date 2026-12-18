@@ -11,6 +11,7 @@ os.environ.setdefault("MKL_NUM_THREADS", "1")
 
 import argparse
 import ctypes
+from ctypes import wintypes
 import json
 import logging
 from pathlib import Path
@@ -21,7 +22,6 @@ import numpy as np
 from app.config import settings
 from app.ml.audio_utils import (
     AudioValidationError,
-    extract_log_mel_spectrogram,
     load_and_validate_audio,
 )
 from app.ml.constants import N_MFCC, TARGET_SAMPLE_RATE
@@ -47,8 +47,8 @@ def _get_process_rss_mb() -> float:
         try:
             class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
                 _fields_ = [
-                    ("cb", ctypes.c_ulong),
-                    ("PageFaultCount", ctypes.c_ulong),
+                    ("cb", wintypes.DWORD),
+                    ("PageFaultCount", wintypes.DWORD),
                     ("PeakWorkingSetSize", ctypes.c_size_t),
                     ("WorkingSetSize", ctypes.c_size_t),
                     ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
@@ -59,10 +59,18 @@ def _get_process_rss_mb() -> float:
                     ("PeakPagefileUsage", ctypes.c_size_t),
                 ]
 
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            k32.GetCurrentProcess.restype = wintypes.HANDLE
+            k32.K32GetProcessMemoryInfo.argtypes = [
+                wintypes.HANDLE,
+                ctypes.POINTER(PROCESS_MEMORY_COUNTERS),
+                wintypes.DWORD,
+            ]
+            k32.K32GetProcessMemoryInfo.restype = wintypes.BOOL
+
             pmc = PROCESS_MEMORY_COUNTERS()
             pmc.cb = ctypes.sizeof(PROCESS_MEMORY_COUNTERS)
-            handle = ctypes.windll.kernel32.GetCurrentProcess()
-            if ctypes.windll.psapi.GetProcessMemoryInfo(handle, ctypes.byref(pmc), pmc.cb):
+            if k32.K32GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb):
                 return round(pmc.WorkingSetSize / (1024 * 1024), 2)
         except Exception:
             pass
@@ -114,13 +122,14 @@ def _prepare_svm_features_sequential(
     dataset_root: Path,
     cache: dict[str, dict[str, Any]],
     split_name: str,
-) -> tuple[np.ndarray, np.ndarray, list[dict[str, str]], int, int]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[dict[str, str]], int, int]:
     """
     Sequentially load and extract SVM features for a split using disk cache.
     Never retains raw audio arrays in RAM across files.
     """
     feats: list[np.ndarray] = []
     labels: list[str] = []
+    speakers: list[str] = []
     corrupted: list[dict[str, str]] = []
     cache_hits = 0
     extracted_now = 0
@@ -138,6 +147,7 @@ def _prepare_svm_features_sequential(
         if cached_entry is not None and cached_entry["signature"] == sig:
             feats.append(cached_entry["feature"])
             labels.append(rec.emotion)
+            speakers.append(rec.speaker_id)
             cache_hits += 1
         else:
             try:
@@ -146,12 +156,15 @@ def _prepare_svm_features_sequential(
                     target_sr=TARGET_SAMPLE_RATE,
                     min_duration_sec=0.25,
                     max_duration_sec=30.0,
+                    min_rms_energy=settings.MIN_AUDIO_RMS_ENERGY,
+                    min_peak_amplitude=settings.MIN_AUDIO_PEAK_AMPLITUDE,
                 )
                 feat_vec = extract_svm_features(samples, sample_rate=sr, n_mfcc=N_MFCC)
                 del samples  # Release raw audio buffer immediately
                 cache[rel_key] = {"signature": sig, "feature": feat_vec}
                 feats.append(feat_vec)
                 labels.append(rec.emotion)
+                speakers.append(rec.speaker_id)
                 extracted_now += 1
             except (AudioValidationError, Exception) as exc:
                 logger.warning("Skipping unreadable audio '%s': %s", rec.file_path.name, exc)
@@ -171,38 +184,25 @@ def _prepare_svm_features_sequential(
     if not feats:
         raise RuntimeError(f"No valid audio features extracted for split '{split_name}'.")
 
-    return np.stack(feats).astype(np.float32), np.array(labels), corrupted, cache_hits, extracted_now
-
-
-def _prepare_cnn_features_sequential(
-    records: Sequence[AudioSampleRecord],
-) -> tuple[np.ndarray, np.ndarray]:
-    """Load audio sequentially and extract Log-Mel spectrograms for CNN."""
-    specs: list[np.ndarray] = []
-    labels: list[str] = []
-    for rec in records:
-        try:
-            samples, sr, _ = load_and_validate_audio(
-                rec.file_path,
-                target_sr=TARGET_SAMPLE_RATE,
-                min_duration_sec=0.25,
-                max_duration_sec=30.0,
-            )
-            specs.append(extract_log_mel_spectrogram(samples, sample_rate=sr))
-            del samples
-            labels.append(rec.emotion)
-        except Exception as exc:
-            logger.warning("Skipping unreadable audio for CNN '%s': %s", rec.file_path.name, exc)
-    return np.stack(specs).astype(np.float32), np.array(labels)
+    return (
+        np.stack(feats).astype(np.float32),
+        np.array(labels),
+        np.array(speakers),
+        corrupted,
+        cache_hits,
+        extracted_now,
+    )
 
 
 def run_training_pipeline(
     dataset_dir: Path | None = None,
     datasets: Sequence[str] = ("ravdess", "crema_d"),
     models_to_train: Sequence[str] = ("svm",),
-    epochs: int = 35,
-    batch_size: int = 32,
+    epochs: int = 40,
+    batch_size: int = 16,
+    patience: int = 10,
     use_cache: bool = True,
+    resume_cnn: bool = True,
 ) -> dict[str, object]:
     """Run dataset validation, speaker-independent splitting, cached feature extraction, and training."""
     root_dataset = dataset_dir or settings.DATASET_DIR
@@ -257,13 +257,13 @@ def run_training_pipeline(
 
     if want_svm:
         cache = _load_svm_feature_cache(cache_path) if use_cache else {}
-        X_svm_train, y_train, corr_tr, hits_tr, ext_tr = _prepare_svm_features_sequential(
+        X_svm_train, y_train, spk_train, corr_tr, hits_tr, ext_tr = _prepare_svm_features_sequential(
             train_rec, root_dataset, cache, "train"
         )
-        X_svm_val, y_val, corr_va, hits_va, ext_va = _prepare_svm_features_sequential(
+        X_svm_val, y_val, _spk_val, corr_va, hits_va, ext_va = _prepare_svm_features_sequential(
             val_rec, root_dataset, cache, "validation"
         )
-        X_svm_test, y_test, corr_te, hits_te, ext_te = _prepare_svm_features_sequential(
+        X_svm_test, y_test, _spk_test, corr_te, hits_te, ext_te = _prepare_svm_features_sequential(
             test_rec, root_dataset, cache, "test"
         )
         corrupted_all.extend(corr_tr + corr_va + corr_te)
@@ -292,31 +292,87 @@ def run_training_pipeline(
             metadata_output_path=settings.SVM_METADATA_PATH,
             reports_dir=settings.REPORTS_DIR,
             split_metadata=split_metadata,
+            train_speakers=spk_train,
         )
         split_metadata["peak_rss_mb_after_svm_fit"] = _get_process_rss_mb()
         logger.info("SVM training finished. Peak RSS=%.1f MB", split_metadata["peak_rss_mb_after_svm_fit"])
 
     if want_cnn:
-        from app.ml.cnn_model import train_cnn_model
+        from app.ml.cnn_dataset import (
+            CachedSpectrogramDataset,
+            estimate_cnn_cache_storage,
+            prepare_cnn_spectrogram_cache,
+        )
+        from app.ml.cnn_model import train_cnn_from_datasets
 
-        X_cnn_train, y_cnn_train = _prepare_cnn_features_sequential(train_rec)
-        X_cnn_val, y_cnn_val = _prepare_cnn_features_sequential(val_rec)
-        X_cnn_test, y_cnn_test = _prepare_cnn_features_sequential(test_rec)
+        cnn_cache_dir = settings.REPORTS_DIR / "cache" / "cnn_spectrograms"
+        storage_estimate = estimate_cnn_cache_storage(len(scan.records), cache_dir=cnn_cache_dir)
+        logger.info("CNN spectrogram cache storage estimate: %s", storage_estimate)
+        split_metadata["cnn_storage_estimate"] = storage_estimate
 
-        results["cnn"] = train_cnn_model(
-            X_train=X_cnn_train,
-            y_train_labels=y_cnn_train,
-            X_val=X_cnn_val,
-            y_val_labels=y_cnn_val,
-            X_test=X_cnn_test,
-            y_test_labels=y_cnn_test,
+        tr_entries, tr_stats = prepare_cnn_spectrogram_cache(
+            train_rec,
+            dataset_root=root_dataset,
+            cache_dir=cnn_cache_dir,
+            min_rms_energy=settings.MIN_AUDIO_RMS_ENERGY,
+            min_peak_amplitude=settings.MIN_AUDIO_PEAK_AMPLITUDE,
+            use_cache=use_cache,
+            split_name="train",
+            rss_reader=_get_process_rss_mb,
+        )
+        va_entries, va_stats = prepare_cnn_spectrogram_cache(
+            val_rec,
+            dataset_root=root_dataset,
+            cache_dir=cnn_cache_dir,
+            min_rms_energy=settings.MIN_AUDIO_RMS_ENERGY,
+            min_peak_amplitude=settings.MIN_AUDIO_PEAK_AMPLITUDE,
+            use_cache=use_cache,
+            split_name="validation",
+            rss_reader=_get_process_rss_mb,
+        )
+        te_entries, te_stats = prepare_cnn_spectrogram_cache(
+            test_rec,
+            dataset_root=root_dataset,
+            cache_dir=cnn_cache_dir,
+            min_rms_energy=settings.MIN_AUDIO_RMS_ENERGY,
+            min_peak_amplitude=settings.MIN_AUDIO_PEAK_AMPLITUDE,
+            use_cache=use_cache,
+            split_name="test",
+            rss_reader=_get_process_rss_mb,
+        )
+
+        train_ds = CachedSpectrogramDataset(tr_entries)
+        val_ds = CachedSpectrogramDataset(va_entries)
+        test_ds = CachedSpectrogramDataset(te_entries)
+
+        split_metadata["cnn_cache_stats"] = {
+            "train": tr_stats,
+            "validation": va_stats,
+            "test": te_stats,
+        }
+        split_metadata["peak_rss_mb_after_cnn_cache"] = _get_process_rss_mb()
+
+        results["cnn"] = train_cnn_from_datasets(
+            train_dataset=train_ds,
+            val_dataset=val_ds,
+            test_dataset=test_ds,
+            y_train_idx=train_ds.label_indices,
+            y_val_labels=val_ds.labels,
+            y_test_labels=test_ds.labels,
             model_output_path=settings.CNN_MODEL_PATH,
             metadata_output_path=settings.CNN_METADATA_PATH,
             reports_dir=settings.REPORTS_DIR,
             epochs=epochs,
             batch_size=batch_size,
+            num_workers=0,
+            pin_memory=False,
+            patience=patience,
             split_metadata=split_metadata,
+            checkpoint_path=settings.REPORTS_DIR / "cache" / "cnn_training_checkpoint.pt",
+            resume=resume_cnn,
+            rss_reader=_get_process_rss_mb,
         )
+        split_metadata["peak_rss_mb_after_cnn_fit"] = _get_process_rss_mb()
 
     (settings.REPORTS_DIR / "dataset_scan_summary.json").write_text(
         json.dumps(
@@ -355,9 +411,11 @@ def main() -> None:
         default=["svm"],
         help="Which model(s) to train (defaults to svm)",
     )
-    parser.add_argument("--epochs", type=int, default=35, help="Max training epochs for CNN")
-    parser.add_argument("--batch-size", type=int, default=32, help="Mini-batch size for CNN")
-    parser.add_argument("--no-cache", action="store_true", help="Disable SVM feature disk cache")
+    parser.add_argument("--epochs", type=int, default=40, help="Max training epochs for CNN")
+    parser.add_argument("--batch-size", type=int, default=16, help="Mini-batch size for CNN (default 16 for 8 GB RAM)")
+    parser.add_argument("--patience", type=int, default=10, help="Early stopping patience for CNN")
+    parser.add_argument("--no-cache", action="store_true", help="Disable feature/spectrogram disk cache")
+    parser.add_argument("--no-resume", action="store_true", help="Do not resume CNN from prior checkpoint")
     args = parser.parse_args()
 
     summary = run_training_pipeline(
@@ -366,7 +424,9 @@ def main() -> None:
         models_to_train=args.models,
         epochs=args.epochs,
         batch_size=args.batch_size,
+        patience=args.patience,
         use_cache=not args.no_cache,
+        resume_cnn=not args.no_resume,
     )
     print(json.dumps(summary, indent=2, default=str))
 

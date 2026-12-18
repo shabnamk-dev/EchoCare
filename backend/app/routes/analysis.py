@@ -73,6 +73,8 @@ async def analyze_audio(
             target_sr=TARGET_SAMPLE_RATE,
             min_duration_sec=settings.MIN_AUDIO_DURATION_SEC,
             max_duration_sec=settings.MAX_AUDIO_DURATION_SEC,
+            min_rms_energy=settings.MIN_AUDIO_RMS_ENERGY,
+            min_peak_amplitude=settings.MIN_AUDIO_PEAK_AMPLITUDE,
         )
 
         analysis_payload = run_moodmirror_analysis(

@@ -6,7 +6,7 @@ import json
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 import joblib
 import numpy as np
@@ -18,6 +18,7 @@ from sklearn.metrics import (
     log_loss,
     precision_recall_fscore_support,
 )
+from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
@@ -122,33 +123,111 @@ def save_confusion_matrix_plot(
     plt.close(fig)
 
 
-def _build_svm_pipeline(c_val: float, min_class_count: int) -> tuple[Pipeline, str]:
+def build_speaker_grouped_cv_splits(
+    X: np.ndarray,
+    y: np.ndarray,
+    train_speakers: Sequence[str] | np.ndarray | None,
+    requested_folds: int = 5,
+) -> tuple[list[tuple[np.ndarray, np.ndarray]], str, dict[str, Any]]:
     """
-    Build StandardScaler + RBF SVC with Platt sigmoid probability calibration
-    via CalibratedClassifierCV (avoids uncalibrated decision scores).
+    Construct explicit calibration folds. When speaker IDs are provided, uses
+    StratifiedGroupKFold and asserts zero speaker overlap across every fold.
     """
-    base_svc = SVC(
-        kernel="rbf",
-        C=float(c_val),
-        gamma="scale",
-        class_weight="balanced",
-        random_state=42,
+    class_counts = Counter(str(lbl) for lbl in y)
+    min_class_count = min(class_counts.values()) if class_counts else 2
+
+    if train_speakers is not None:
+        groups = np.asarray([str(s) for s in train_speakers])
+        if len(groups) != len(y):
+            raise ValueError(
+                f"train_speakers length ({len(groups)}) must match y_train length ({len(y)})."
+            )
+        unique_speakers = np.unique(groups)
+        if len(unique_speakers) < 2:
+            raise ValueError(
+                f"At least 2 unique speakers are required for speaker-grouped calibration (got {len(unique_speakers)})."
+            )
+
+        n_splits = min(requested_folds, len(unique_speakers), max(2, int(min_class_count)))
+        sgkf = StratifiedGroupKFold(n_splits=n_splits)
+        cv_splits = list(sgkf.split(X, y, groups=groups))
+
+        fold_details: list[dict[str, int]] = []
+        for fold_idx, (tr_idx, cal_idx) in enumerate(cv_splits):
+            tr_spk = set(groups[tr_idx].tolist())
+            cal_spk = set(groups[cal_idx].tolist())
+            if not tr_spk.isdisjoint(cal_spk):
+                raise AssertionError(
+                    f"Speaker leakage detected inside calibration fold {fold_idx}!"
+                )
+            fold_details.append(
+                {
+                    "fold": fold_idx,
+                    "train_samples": int(len(tr_idx)),
+                    "cal_samples": int(len(cal_idx)),
+                    "train_speakers": len(tr_spk),
+                    "cal_speakers": len(cal_spk),
+                }
+            )
+
+        desc = (
+            f"CalibratedClassifierCV(estimator=Pipeline(StandardScaler+SVC), "
+            f"method='sigmoid', cv=StratifiedGroupKFold(n_splits={n_splits}), ensemble=False)"
+        )
+        info = {
+            "speaker_grouped": True,
+            "cv_strategy": "StratifiedGroupKFold",
+            "n_splits": n_splits,
+            "speaker_leakage_verified_in_all_folds": True,
+            "fold_details": fold_details,
+        }
+        return cv_splits, desc, info
+
+    n_splits = min(requested_folds, max(2, int(min_class_count)))
+    skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=42)
+    cv_splits = list(skf.split(X, y))
+    desc = (
+        f"CalibratedClassifierCV(estimator=Pipeline(StandardScaler+SVC), "
+        f"method='sigmoid', cv=StratifiedKFold(n_splits={n_splits}), ensemble=False)"
     )
-    cv_folds = min(5, max(2, int(min_class_count)))
-    calibrated = CalibratedClassifierCV(
-        estimator=base_svc,
-        method="sigmoid",
-        cv=cv_folds,
-        ensemble=False,
-    )
-    pipeline = Pipeline(
+    info = {
+        "speaker_grouped": False,
+        "cv_strategy": "StratifiedKFold",
+        "n_splits": n_splits,
+        "speaker_leakage_verified_in_all_folds": False,
+    }
+    return cv_splits, desc, info
+
+
+def _build_svm_calibrator(
+    c_val: float,
+    cv_splits: list[tuple[np.ndarray, np.ndarray]],
+) -> CalibratedClassifierCV:
+    """
+    Build StandardScaler + RBF SVC inside CalibratedClassifierCV so scaling is
+    fitted independently within each internal calibration fold (zero scaler leakage).
+    """
+    inner_pipeline = Pipeline(
         [
             ("scaler", StandardScaler()),
-            ("svm", calibrated),
+            (
+                "svm",
+                SVC(
+                    kernel="rbf",
+                    C=float(c_val),
+                    gamma="scale",
+                    class_weight="balanced",
+                    random_state=42,
+                ),
+            ),
         ]
     )
-    calibration_desc = f"CalibratedClassifierCV(method='sigmoid', cv={cv_folds}, ensemble=False)"
-    return pipeline, calibration_desc
+    return CalibratedClassifierCV(
+        estimator=inner_pipeline,
+        method="sigmoid",
+        cv=cv_splits,
+        ensemble=False,
+    )
 
 
 def train_svm_model(
@@ -163,27 +242,31 @@ def train_svm_model(
     reports_dir: Path,
     split_metadata: dict[str, Any] | None = None,
     c_candidates: tuple[float, ...] = (0.5, 1.0, 2.0, 5.0, 10.0),
+    train_speakers: Sequence[str] | np.ndarray | None = None,
 ) -> dict[str, Any]:
     """
-    Train an SVM classifier with StandardScaler using speaker-independent validation F1
-    to select C, evaluate on the held-out speaker-independent test set, and save pipeline + reports.
+    Train a speaker-grouped calibrated SVM classifier using validation F1 to select C,
+    evaluate on the held-out speaker-independent test set, and save pipeline + reports.
     """
-    class_counts = Counter(str(lbl) for lbl in y_train)
-    min_class_count = min(class_counts.values()) if class_counts else 2
+    cv_splits, calibration_desc, calibration_info = build_speaker_grouped_cv_splits(
+        X=X_train,
+        y=y_train,
+        train_speakers=train_speakers,
+        requested_folds=5,
+    )
 
-    best_pipeline: Pipeline | None = None
+    best_model: CalibratedClassifierCV | None = None
     best_val_f1 = -1.0
     best_c = c_candidates[0]
-    calibration_desc = ""
     val_search: list[dict[str, Any]] = []
 
     for c_val in c_candidates:
-        pipeline, cal_desc = _build_svm_pipeline(c_val, min_class_count)
-        pipeline.fit(X_train, y_train)
+        model = _build_svm_calibrator(c_val, cv_splits)
+        model.fit(X_train, y_train)
 
-        val_pred = pipeline.predict(X_val)
-        val_proba = pipeline.predict_proba(X_val)
-        classes_order = [str(c) for c in pipeline.classes_]
+        val_pred = model.predict(X_val)
+        val_proba = model.predict_proba(X_val)
+        classes_order = [str(c) for c in model.classes_]
         val_metrics = compute_classification_metrics(
             y_val, val_pred, y_proba=val_proba, class_order=classes_order
         )
@@ -199,21 +282,20 @@ def train_svm_model(
 
         if val_f1 > best_val_f1:
             best_val_f1 = val_f1
-            best_pipeline = pipeline
+            best_model = model
             best_c = float(c_val)
-            calibration_desc = cal_desc
 
-    assert best_pipeline is not None
-    classes_order = [str(c) for c in best_pipeline.classes_]
+    assert best_model is not None
+    classes_order = [str(c) for c in best_model.classes_]
 
-    val_pred = best_pipeline.predict(X_val)
-    val_proba = best_pipeline.predict_proba(X_val)
+    val_pred = best_model.predict(X_val)
+    val_proba = best_model.predict_proba(X_val)
     val_metrics = compute_classification_metrics(
         y_val, val_pred, y_proba=val_proba, class_order=classes_order
     )
 
-    test_pred = best_pipeline.predict(X_test)
-    test_proba = best_pipeline.predict_proba(X_test)
+    test_pred = best_model.predict(X_test)
+    test_proba = best_model.predict_proba(X_test)
     test_metrics = compute_classification_metrics(
         y_test, test_pred, y_proba=test_proba, class_order=classes_order
     )
@@ -222,13 +304,14 @@ def train_svm_model(
     metadata_output_path.parent.mkdir(parents=True, exist_ok=True)
     reports_dir.mkdir(parents=True, exist_ok=True)
 
-    joblib.dump(best_pipeline, model_output_path)
+    joblib.dump(best_model, model_output_path)
 
     feature_names = get_svm_feature_names()
     metadata = {
         "model_name": "EmoSense SVM",
-        "model_type": f"StandardScaler + SVC(kernel='rbf', class_weight='balanced') + {calibration_desc}",
+        "model_type": calibration_desc,
         "probability_calibration": calibration_desc,
+        "calibration_info": calibration_info,
         "best_C": best_c,
         "validation_search": val_search,
         "target_emotions": TARGET_EMOTIONS,
@@ -256,13 +339,14 @@ def train_svm_model(
     return metadata
 
 
+
 class EmoSenseSVMPredictor:
     """Loads and serves the trained EmoSense SVM pipeline."""
 
     def __init__(self, model_path: Path, metadata_path: Path | None = None) -> None:
         self.model_path = model_path
         self.metadata_path = metadata_path
-        self._pipeline: Pipeline | None = None
+        self._pipeline: Any = None
         self.metadata: dict[str, Any] = {}
         self.load()
 

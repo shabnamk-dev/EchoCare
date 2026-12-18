@@ -1,0 +1,1192 @@
+{
+  "model_name": "EmoSense CNN",
+  "model_architecture": "EmoSenseCNN (4-block 2D Conv+BatchNorm+MaxPool+Dropout2d + AdaptiveAvgPool2d + 2-layer MLP)",
+  "model_type": "PyTorch 4-block 2D CNN on Log-Mel Spectrograms",
+  "parameter_count": 422470,
+  "input_shape": [
+    1,
+    64,
+    130
+  ],
+  "input_dtype": "float32",
+  "device_trained": "cpu",
+  "training_duration_sec": 3962.35,
+  "peak_rss_mb": 482.73,
+  "best_epoch": 22,
+  "best_val_loss": 1.2843,
+  "best_val_f1_macro": 0.4782,
+  "total_epochs_run": 32,
+  "target_emotions": [
+    "Angry",
+    "Disgust",
+    "Fear",
+    "Happy",
+    "Neutral",
+    "Sad"
+  ],
+  "emotion_class_mapping": {
+    "emotion_to_index": {
+      "Angry": 0,
+      "Disgust": 1,
+      "Fear": 2,
+      "Happy": 3,
+      "Neutral": 4,
+      "Sad": 5
+    },
+    "index_to_emotion": {
+      "0": "Angry",
+      "1": "Disgust",
+      "2": "Fear",
+      "3": "Happy",
+      "4": "Neutral",
+      "5": "Sad"
+    }
+  },
+  "spectrogram_config": {
+    "target_sample_rate": 22050,
+    "target_duration_sec": 3.0,
+    "n_mels": 64,
+    "n_fft": 2048,
+    "hop_length": 512,
+    "target_frames": 130,
+    "input_shape": [
+      1,
+      64,
+      130
+    ],
+    "input_dtype": "float32"
+  },
+  "training_config": {
+    "max_epochs": 40,
+    "epochs_run": 32,
+    "batch_size": 16,
+    "num_workers": 0,
+    "pin_memory": false,
+    "optimizer": "AdamW",
+    "initial_learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "lr_scheduler": "ReduceLROnPlateau(mode='min', factor=0.5, patience=3)",
+    "loss_function": "CrossEntropyLoss(class_weighted_train_only)",
+    "class_weights": {
+      "Angry": 0.9672,
+      "Disgust": 0.9672,
+      "Fear": 0.9672,
+      "Happy": 0.9672,
+      "Neutral": 1.2024,
+      "Sad": 0.9682
+    },
+    "early_stopping_patience": 10,
+    "selection_criterion": "min_val_loss",
+    "device": "cpu"
+  },
+  "speaker_independent": true,
+  "dataset_info": {
+    "datasets_requested": [
+      "ravdess",
+      "crema_d"
+    ],
+    "total_accepted_samples": 8498,
+    "total_rejected_files": 384,
+    "dataset_counts": {
+      "ravdess": 1056,
+      "crema_d": 7442
+    },
+    "emotion_counts": {
+      "Angry": 1463,
+      "Disgust": 1463,
+      "Fear": 1463,
+      "Happy": 1463,
+      "Neutral": 1183,
+      "Sad": 1463
+    },
+    "imbalance_report": {
+      "total": 8498,
+      "min_count": 1183,
+      "max_count": 1463,
+      "imbalance_ratio": 1.237,
+      "is_imbalanced": false,
+      "missing_classes": []
+    },
+    "speaker_leakage_verified_disjoint": true,
+    "splits": {
+      "train": {
+        "sample_count": 5787,
+        "speaker_count": 79,
+        "speakers": [
+          "cremad_1006",
+          "cremad_1007",
+          "cremad_1009",
+          "cremad_1010",
+          "cremad_1013",
+          "cremad_1015",
+          "cremad_1017",
+          "cremad_1020",
+          "cremad_1022",
+          "cremad_1023",
+          "cremad_1024",
+          "cremad_1025",
+          "cremad_1028",
+          "cremad_1030",
+          "cremad_1031",
+          "cremad_1032",
+          "cremad_1033",
+          "cremad_1034",
+          "cremad_1035",
+          "cremad_1036",
+          "cremad_1038",
+          "cremad_1039",
+          "cremad_1040",
+          "cremad_1042",
+          "cremad_1043",
+          "cremad_1044",
+          "cremad_1045",
+          "cremad_1047",
+          "cremad_1050",
+          "cremad_1051",
+          "cremad_1052",
+          "cremad_1053",
+          "cremad_1054",
+          "cremad_1055",
+          "cremad_1056",
+          "cremad_1057",
+          "cremad_1058",
+          "cremad_1059",
+          "cremad_1060",
+          "cremad_1061",
+          "cremad_1062",
+          "cremad_1063",
+          "cremad_1064",
+          "cremad_1065",
+          "cremad_1068",
+          "cremad_1072",
+          "cremad_1074",
+          "cremad_1075",
+          "cremad_1076",
+          "cremad_1077",
+          "cremad_1078",
+          "cremad_1079",
+          "cremad_1080",
+          "cremad_1081",
+          "cremad_1083",
+          "cremad_1084",
+          "cremad_1087",
+          "cremad_1088",
+          "cremad_1089",
+          "cremad_1090",
+          "cremad_1091",
+          "ravdess_01",
+          "ravdess_02",
+          "ravdess_04",
+          "ravdess_05",
+          "ravdess_06",
+          "ravdess_07",
+          "ravdess_08",
+          "ravdess_11",
+          "ravdess_12",
+          "ravdess_14",
+          "ravdess_16",
+          "ravdess_17",
+          "ravdess_18",
+          "ravdess_19",
+          "ravdess_20",
+          "ravdess_21",
+          "ravdess_22",
+          "ravdess_24"
+        ],
+        "dataset_counts": {
+          "ravdess": 792,
+          "crema_d": 4995
+        },
+        "emotion_counts": {
+          "Angry": 997,
+          "Disgust": 997,
+          "Fear": 997,
+          "Happy": 997,
+          "Neutral": 802,
+          "Sad": 997
+        }
+      },
+      "validation": {
+        "sample_count": 1317,
+        "speaker_count": 18,
+        "speakers": [
+          "cremad_1002",
+          "cremad_1003",
+          "cremad_1004",
+          "cremad_1008",
+          "cremad_1014",
+          "cremad_1016",
+          "cremad_1018",
+          "cremad_1021",
+          "cremad_1026",
+          "cremad_1029",
+          "cremad_1049",
+          "cremad_1066",
+          "cremad_1069",
+          "cremad_1086",
+          "ravdess_03",
+          "ravdess_09",
+          "ravdess_13",
+          "ravdess_15"
+        ],
+        "dataset_counts": {
+          "ravdess": 176,
+          "crema_d": 1141
+        },
+        "emotion_counts": {
+          "Angry": 227,
+          "Disgust": 227,
+          "Fear": 227,
+          "Happy": 227,
+          "Neutral": 182,
+          "Sad": 227
+        }
+      },
+      "test": {
+        "sample_count": 1394,
+        "speaker_count": 18,
+        "speakers": [
+          "cremad_1001",
+          "cremad_1005",
+          "cremad_1011",
+          "cremad_1012",
+          "cremad_1019",
+          "cremad_1027",
+          "cremad_1037",
+          "cremad_1041",
+          "cremad_1046",
+          "cremad_1048",
+          "cremad_1067",
+          "cremad_1070",
+          "cremad_1071",
+          "cremad_1073",
+          "cremad_1082",
+          "cremad_1085",
+          "ravdess_10",
+          "ravdess_23"
+        ],
+        "dataset_counts": {
+          "ravdess": 88,
+          "crema_d": 1306
+        },
+        "emotion_counts": {
+          "Angry": 239,
+          "Disgust": 239,
+          "Fear": 239,
+          "Happy": 239,
+          "Neutral": 199,
+          "Sad": 239
+        }
+      }
+    },
+    "train_samples": 5787,
+    "val_samples": 1317,
+    "test_samples": 1394,
+    "train_speakers": 79,
+    "val_speakers": 18,
+    "test_speakers": 18,
+    "cnn_storage_estimate": {
+      "num_samples": 8498,
+      "spectrogram_shape": [
+        1,
+        64,
+        130
+      ],
+      "dtype": "float32",
+      "raw_bytes_per_sample": 33280,
+      "estimated_raw_mb": 270.75,
+      "estimated_disk_mb_with_clusters": 301.35,
+      "available_free_gb": 5.66,
+      "fits_comfortably": true
+    },
+    "cnn_cache_stats": {
+      "train": {
+        "split": "train",
+        "usable_entries": 5786,
+        "cache_hits": 5786,
+        "newly_generated": 0,
+        "regenerated_stale_or_corrupt": 0,
+        "duplicates_skipped": 0,
+        "corrupted_audio_skipped": 1,
+        "invalidated_reason": null,
+        "manifest_path": "C:\\Users\\NADEEM\\Desktop\\EchoCare\\reports\\cache\\cnn_spectrograms\\manifest.json"
+      },
+      "validation": {
+        "split": "validation",
+        "usable_entries": 1317,
+        "cache_hits": 1317,
+        "newly_generated": 0,
+        "regenerated_stale_or_corrupt": 0,
+        "duplicates_skipped": 0,
+        "corrupted_audio_skipped": 0,
+        "invalidated_reason": null,
+        "manifest_path": "C:\\Users\\NADEEM\\Desktop\\EchoCare\\reports\\cache\\cnn_spectrograms\\manifest.json"
+      },
+      "test": {
+        "split": "test",
+        "usable_entries": 1394,
+        "cache_hits": 1394,
+        "newly_generated": 0,
+        "regenerated_stale_or_corrupt": 0,
+        "duplicates_skipped": 0,
+        "corrupted_audio_skipped": 0,
+        "invalidated_reason": null,
+        "manifest_path": "C:\\Users\\NADEEM\\Desktop\\EchoCare\\reports\\cache\\cnn_spectrograms\\manifest.json"
+      }
+    },
+    "peak_rss_mb_after_cnn_cache": 413.66
+  },
+  "split_metadata": {
+    "datasets_requested": [
+      "ravdess",
+      "crema_d"
+    ],
+    "total_accepted_samples": 8498,
+    "total_rejected_files": 384,
+    "dataset_counts": {
+      "ravdess": 1056,
+      "crema_d": 7442
+    },
+    "emotion_counts": {
+      "Angry": 1463,
+      "Disgust": 1463,
+      "Fear": 1463,
+      "Happy": 1463,
+      "Neutral": 1183,
+      "Sad": 1463
+    },
+    "imbalance_report": {
+      "total": 8498,
+      "min_count": 1183,
+      "max_count": 1463,
+      "imbalance_ratio": 1.237,
+      "is_imbalanced": false,
+      "missing_classes": []
+    },
+    "speaker_leakage_verified_disjoint": true,
+    "splits": {
+      "train": {
+        "sample_count": 5787,
+        "speaker_count": 79,
+        "speakers": [
+          "cremad_1006",
+          "cremad_1007",
+          "cremad_1009",
+          "cremad_1010",
+          "cremad_1013",
+          "cremad_1015",
+          "cremad_1017",
+          "cremad_1020",
+          "cremad_1022",
+          "cremad_1023",
+          "cremad_1024",
+          "cremad_1025",
+          "cremad_1028",
+          "cremad_1030",
+          "cremad_1031",
+          "cremad_1032",
+          "cremad_1033",
+          "cremad_1034",
+          "cremad_1035",
+          "cremad_1036",
+          "cremad_1038",
+          "cremad_1039",
+          "cremad_1040",
+          "cremad_1042",
+          "cremad_1043",
+          "cremad_1044",
+          "cremad_1045",
+          "cremad_1047",
+          "cremad_1050",
+          "cremad_1051",
+          "cremad_1052",
+          "cremad_1053",
+          "cremad_1054",
+          "cremad_1055",
+          "cremad_1056",
+          "cremad_1057",
+          "cremad_1058",
+          "cremad_1059",
+          "cremad_1060",
+          "cremad_1061",
+          "cremad_1062",
+          "cremad_1063",
+          "cremad_1064",
+          "cremad_1065",
+          "cremad_1068",
+          "cremad_1072",
+          "cremad_1074",
+          "cremad_1075",
+          "cremad_1076",
+          "cremad_1077",
+          "cremad_1078",
+          "cremad_1079",
+          "cremad_1080",
+          "cremad_1081",
+          "cremad_1083",
+          "cremad_1084",
+          "cremad_1087",
+          "cremad_1088",
+          "cremad_1089",
+          "cremad_1090",
+          "cremad_1091",
+          "ravdess_01",
+          "ravdess_02",
+          "ravdess_04",
+          "ravdess_05",
+          "ravdess_06",
+          "ravdess_07",
+          "ravdess_08",
+          "ravdess_11",
+          "ravdess_12",
+          "ravdess_14",
+          "ravdess_16",
+          "ravdess_17",
+          "ravdess_18",
+          "ravdess_19",
+          "ravdess_20",
+          "ravdess_21",
+          "ravdess_22",
+          "ravdess_24"
+        ],
+        "dataset_counts": {
+          "ravdess": 792,
+          "crema_d": 4995
+        },
+        "emotion_counts": {
+          "Angry": 997,
+          "Disgust": 997,
+          "Fear": 997,
+          "Happy": 997,
+          "Neutral": 802,
+          "Sad": 997
+        }
+      },
+      "validation": {
+        "sample_count": 1317,
+        "speaker_count": 18,
+        "speakers": [
+          "cremad_1002",
+          "cremad_1003",
+          "cremad_1004",
+          "cremad_1008",
+          "cremad_1014",
+          "cremad_1016",
+          "cremad_1018",
+          "cremad_1021",
+          "cremad_1026",
+          "cremad_1029",
+          "cremad_1049",
+          "cremad_1066",
+          "cremad_1069",
+          "cremad_1086",
+          "ravdess_03",
+          "ravdess_09",
+          "ravdess_13",
+          "ravdess_15"
+        ],
+        "dataset_counts": {
+          "ravdess": 176,
+          "crema_d": 1141
+        },
+        "emotion_counts": {
+          "Angry": 227,
+          "Disgust": 227,
+          "Fear": 227,
+          "Happy": 227,
+          "Neutral": 182,
+          "Sad": 227
+        }
+      },
+      "test": {
+        "sample_count": 1394,
+        "speaker_count": 18,
+        "speakers": [
+          "cremad_1001",
+          "cremad_1005",
+          "cremad_1011",
+          "cremad_1012",
+          "cremad_1019",
+          "cremad_1027",
+          "cremad_1037",
+          "cremad_1041",
+          "cremad_1046",
+          "cremad_1048",
+          "cremad_1067",
+          "cremad_1070",
+          "cremad_1071",
+          "cremad_1073",
+          "cremad_1082",
+          "cremad_1085",
+          "ravdess_10",
+          "ravdess_23"
+        ],
+        "dataset_counts": {
+          "ravdess": 88,
+          "crema_d": 1306
+        },
+        "emotion_counts": {
+          "Angry": 239,
+          "Disgust": 239,
+          "Fear": 239,
+          "Happy": 239,
+          "Neutral": 199,
+          "Sad": 239
+        }
+      }
+    },
+    "train_samples": 5787,
+    "val_samples": 1317,
+    "test_samples": 1394,
+    "train_speakers": 79,
+    "val_speakers": 18,
+    "test_speakers": 18,
+    "cnn_storage_estimate": {
+      "num_samples": 8498,
+      "spectrogram_shape": [
+        1,
+        64,
+        130
+      ],
+      "dtype": "float32",
+      "raw_bytes_per_sample": 33280,
+      "estimated_raw_mb": 270.75,
+      "estimated_disk_mb_with_clusters": 301.35,
+      "available_free_gb": 5.66,
+      "fits_comfortably": true
+    },
+    "cnn_cache_stats": {
+      "train": {
+        "split": "train",
+        "usable_entries": 5786,
+        "cache_hits": 5786,
+        "newly_generated": 0,
+        "regenerated_stale_or_corrupt": 0,
+        "duplicates_skipped": 0,
+        "corrupted_audio_skipped": 1,
+        "invalidated_reason": null,
+        "manifest_path": "C:\\Users\\NADEEM\\Desktop\\EchoCare\\reports\\cache\\cnn_spectrograms\\manifest.json"
+      },
+      "validation": {
+        "split": "validation",
+        "usable_entries": 1317,
+        "cache_hits": 1317,
+        "newly_generated": 0,
+        "regenerated_stale_or_corrupt": 0,
+        "duplicates_skipped": 0,
+        "corrupted_audio_skipped": 0,
+        "invalidated_reason": null,
+        "manifest_path": "C:\\Users\\NADEEM\\Desktop\\EchoCare\\reports\\cache\\cnn_spectrograms\\manifest.json"
+      },
+      "test": {
+        "split": "test",
+        "usable_entries": 1394,
+        "cache_hits": 1394,
+        "newly_generated": 0,
+        "regenerated_stale_or_corrupt": 0,
+        "duplicates_skipped": 0,
+        "corrupted_audio_skipped": 0,
+        "invalidated_reason": null,
+        "manifest_path": "C:\\Users\\NADEEM\\Desktop\\EchoCare\\reports\\cache\\cnn_spectrograms\\manifest.json"
+      }
+    },
+    "peak_rss_mb_after_cnn_cache": 413.66
+  },
+  "validation_metrics": {
+    "accuracy": 0.4852,
+    "precision_macro": 0.5023,
+    "recall_macro": 0.49,
+    "f1_macro": 0.4782,
+    "precision_weighted": 0.5067,
+    "recall_weighted": 0.4852,
+    "f1_weighted": 0.4785,
+    "confusion_matrix": [
+      [
+        163,
+        8,
+        5,
+        40,
+        11,
+        0
+      ],
+      [
+        49,
+        58,
+        6,
+        30,
+        63,
+        21
+      ],
+      [
+        6,
+        7,
+        94,
+        56,
+        28,
+        36
+      ],
+      [
+        40,
+        7,
+        42,
+        95,
+        35,
+        8
+      ],
+      [
+        9,
+        14,
+        13,
+        26,
+        115,
+        5
+      ],
+      [
+        3,
+        8,
+        37,
+        8,
+        57,
+        114
+      ]
+    ],
+    "labels": [
+      "Angry",
+      "Disgust",
+      "Fear",
+      "Happy",
+      "Neutral",
+      "Sad"
+    ],
+    "per_class": {
+      "Angry": {
+        "precision": 0.6037037037037037,
+        "recall": 0.7180616740088106,
+        "f1-score": 0.6559356136820925,
+        "support": 227.0
+      },
+      "Disgust": {
+        "precision": 0.5686274509803921,
+        "recall": 0.2555066079295154,
+        "f1-score": 0.3525835866261398,
+        "support": 227.0
+      },
+      "Fear": {
+        "precision": 0.47715736040609136,
+        "recall": 0.41409691629955947,
+        "f1-score": 0.44339622641509435,
+        "support": 227.0
+      },
+      "Happy": {
+        "precision": 0.37254901960784315,
+        "recall": 0.4185022026431718,
+        "f1-score": 0.3941908713692946,
+        "support": 227.0
+      },
+      "Neutral": {
+        "precision": 0.37216828478964403,
+        "recall": 0.6318681318681318,
+        "f1-score": 0.4684317718940937,
+        "support": 182.0
+      },
+      "Sad": {
+        "precision": 0.6195652173913043,
+        "recall": 0.5022026431718062,
+        "f1-score": 0.5547445255474452,
+        "support": 227.0
+      },
+      "accuracy": 0.48519362186788156,
+      "macro avg": {
+        "precision": 0.5022951728131632,
+        "recall": 0.4900396959868325,
+        "f1-score": 0.47821376592236,
+        "support": 1317.0
+      },
+      "weighted avg": {
+        "precision": 0.5067414218344678,
+        "recall": 0.48519362186788156,
+        "f1-score": 0.4785480026203646,
+        "support": 1317.0
+      }
+    },
+    "calibrated_log_loss": 1.2827
+  },
+  "test_accuracy": 0.4727,
+  "test_macro_precision": 0.5052,
+  "test_macro_recall": 0.4778,
+  "test_macro_f1": 0.4617,
+  "test_metrics": {
+    "accuracy": 0.4727,
+    "precision_macro": 0.5052,
+    "recall_macro": 0.4778,
+    "f1_macro": 0.4617,
+    "precision_weighted": 0.5093,
+    "recall_weighted": 0.4727,
+    "f1_weighted": 0.4616,
+    "confusion_matrix": [
+      [
+        157,
+        8,
+        4,
+        50,
+        13,
+        7
+      ],
+      [
+        36,
+        60,
+        6,
+        35,
+        54,
+        48
+      ],
+      [
+        16,
+        3,
+        66,
+        38,
+        50,
+        66
+      ],
+      [
+        28,
+        4,
+        36,
+        109,
+        48,
+        14
+      ],
+      [
+        10,
+        6,
+        5,
+        22,
+        130,
+        26
+      ],
+      [
+        6,
+        10,
+        10,
+        12,
+        64,
+        137
+      ]
+    ],
+    "labels": [
+      "Angry",
+      "Disgust",
+      "Fear",
+      "Happy",
+      "Neutral",
+      "Sad"
+    ],
+    "per_class": {
+      "Angry": {
+        "precision": 0.6205533596837944,
+        "recall": 0.6569037656903766,
+        "f1-score": 0.6382113821138211,
+        "support": 239.0
+      },
+      "Disgust": {
+        "precision": 0.6593406593406593,
+        "recall": 0.2510460251046025,
+        "f1-score": 0.36363636363636365,
+        "support": 239.0
+      },
+      "Fear": {
+        "precision": 0.5196850393700787,
+        "recall": 0.27615062761506276,
+        "f1-score": 0.36065573770491804,
+        "support": 239.0
+      },
+      "Happy": {
+        "precision": 0.40977443609022557,
+        "recall": 0.4560669456066946,
+        "f1-score": 0.4316831683168317,
+        "support": 239.0
+      },
+      "Neutral": {
+        "precision": 0.362116991643454,
+        "recall": 0.6532663316582915,
+        "f1-score": 0.4659498207885305,
+        "support": 199.0
+      },
+      "Sad": {
+        "precision": 0.4597315436241611,
+        "recall": 0.5732217573221757,
+        "f1-score": 0.5102420856610801,
+        "support": 239.0
+      },
+      "accuracy": 0.4727403156384505,
+      "macro avg": {
+        "precision": 0.5052003382920621,
+        "recall": 0.4777759088328673,
+        "f1-score": 0.4617297597035909,
+        "support": 1394.0
+      },
+      "weighted avg": {
+        "precision": 0.5093060297310468,
+        "recall": 0.4727403156384505,
+        "f1-score": 0.46160866756342045,
+        "support": 1394.0
+      }
+    },
+    "calibrated_log_loss": 1.3398
+  },
+  "training_history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.6677,
+      "val_loss": 1.5433,
+      "train_accuracy": 0.3006,
+      "val_accuracy": 0.3895,
+      "val_f1_macro": 0.3281,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 260.07,
+      "rss_mb": 172.07
+    },
+    {
+      "epoch": 2,
+      "train_loss": 1.5674,
+      "val_loss": 1.4856,
+      "train_accuracy": 0.3548,
+      "val_accuracy": 0.4024,
+      "val_f1_macro": 0.3506,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 161.14,
+      "rss_mb": 168.69
+    },
+    {
+      "epoch": 3,
+      "train_loss": 1.5145,
+      "val_loss": 1.4579,
+      "train_accuracy": 0.3721,
+      "val_accuracy": 0.4085,
+      "val_f1_macro": 0.3774,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 117.68,
+      "rss_mb": 188.01
+    },
+    {
+      "epoch": 4,
+      "train_loss": 1.486,
+      "val_loss": 1.5398,
+      "train_accuracy": 0.389,
+      "val_accuracy": 0.3698,
+      "val_f1_macro": 0.3323,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 112.98,
+      "rss_mb": 180.42
+    },
+    {
+      "epoch": 5,
+      "train_loss": 1.4616,
+      "val_loss": 1.4408,
+      "train_accuracy": 0.3963,
+      "val_accuracy": 0.4077,
+      "val_f1_macro": 0.3757,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 116.59,
+      "rss_mb": 179.51
+    },
+    {
+      "epoch": 6,
+      "train_loss": 1.4511,
+      "val_loss": 1.4815,
+      "train_accuracy": 0.4018,
+      "val_accuracy": 0.3933,
+      "val_f1_macro": 0.3413,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 122.35,
+      "rss_mb": 180.16
+    },
+    {
+      "epoch": 7,
+      "train_loss": 1.4352,
+      "val_loss": 1.421,
+      "train_accuracy": 0.4105,
+      "val_accuracy": 0.4313,
+      "val_f1_macro": 0.3927,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 122.71,
+      "rss_mb": 180.87
+    },
+    {
+      "epoch": 8,
+      "train_loss": 1.4229,
+      "val_loss": 1.4334,
+      "train_accuracy": 0.4205,
+      "val_accuracy": 0.4396,
+      "val_f1_macro": 0.4082,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 124.46,
+      "rss_mb": 186.37
+    },
+    {
+      "epoch": 9,
+      "train_loss": 1.4033,
+      "val_loss": 1.4158,
+      "train_accuracy": 0.425,
+      "val_accuracy": 0.4305,
+      "val_f1_macro": 0.4072,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 126.02,
+      "rss_mb": 171.21
+    },
+    {
+      "epoch": 10,
+      "train_loss": 1.3787,
+      "val_loss": 1.4049,
+      "train_accuracy": 0.4426,
+      "val_accuracy": 0.4381,
+      "val_f1_macro": 0.4069,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 143.59,
+      "rss_mb": 474.77
+    },
+    {
+      "epoch": 11,
+      "train_loss": 1.364,
+      "val_loss": 1.4561,
+      "train_accuracy": 0.4431,
+      "val_accuracy": 0.4184,
+      "val_f1_macro": 0.3782,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 109.8,
+      "rss_mb": 225.16
+    },
+    {
+      "epoch": 12,
+      "train_loss": 1.3507,
+      "val_loss": 1.3697,
+      "train_accuracy": 0.4514,
+      "val_accuracy": 0.4639,
+      "val_f1_macro": 0.4456,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 117.5,
+      "rss_mb": 220.37
+    },
+    {
+      "epoch": 13,
+      "train_loss": 1.332,
+      "val_loss": 1.4147,
+      "train_accuracy": 0.4596,
+      "val_accuracy": 0.4282,
+      "val_f1_macro": 0.4089,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 112.92,
+      "rss_mb": 184.14
+    },
+    {
+      "epoch": 14,
+      "train_loss": 1.3226,
+      "val_loss": 1.4177,
+      "train_accuracy": 0.462,
+      "val_accuracy": 0.4389,
+      "val_f1_macro": 0.4204,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 111.56,
+      "rss_mb": 182.33
+    },
+    {
+      "epoch": 15,
+      "train_loss": 1.3106,
+      "val_loss": 1.4461,
+      "train_accuracy": 0.4679,
+      "val_accuracy": 0.4389,
+      "val_f1_macro": 0.4064,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 116.73,
+      "rss_mb": 179.25
+    },
+    {
+      "epoch": 16,
+      "train_loss": 1.3002,
+      "val_loss": 1.343,
+      "train_accuracy": 0.4794,
+      "val_accuracy": 0.4761,
+      "val_f1_macro": 0.4552,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 116.7,
+      "rss_mb": 177.3
+    },
+    {
+      "epoch": 17,
+      "train_loss": 1.288,
+      "val_loss": 1.3807,
+      "train_accuracy": 0.48,
+      "val_accuracy": 0.4563,
+      "val_f1_macro": 0.4401,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 113.92,
+      "rss_mb": 183.63
+    },
+    {
+      "epoch": 18,
+      "train_loss": 1.2685,
+      "val_loss": 1.4102,
+      "train_accuracy": 0.4896,
+      "val_accuracy": 0.4434,
+      "val_f1_macro": 0.424,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 114.43,
+      "rss_mb": 184.79
+    },
+    {
+      "epoch": 19,
+      "train_loss": 1.2826,
+      "val_loss": 1.3231,
+      "train_accuracy": 0.4836,
+      "val_accuracy": 0.473,
+      "val_f1_macro": 0.4588,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 119.72,
+      "rss_mb": 182.54
+    },
+    {
+      "epoch": 20,
+      "train_loss": 1.2689,
+      "val_loss": 1.4459,
+      "train_accuracy": 0.4914,
+      "val_accuracy": 0.4518,
+      "val_f1_macro": 0.4317,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 115.74,
+      "rss_mb": 185.15
+    },
+    {
+      "epoch": 21,
+      "train_loss": 1.2523,
+      "val_loss": 1.2963,
+      "train_accuracy": 0.5014,
+      "val_accuracy": 0.4951,
+      "val_f1_macro": 0.4782,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 115.96,
+      "rss_mb": 183.33
+    },
+    {
+      "epoch": 22,
+      "train_loss": 1.2503,
+      "val_loss": 1.2843,
+      "train_accuracy": 0.5,
+      "val_accuracy": 0.4852,
+      "val_f1_macro": 0.4782,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 118.49,
+      "rss_mb": 182.64
+    },
+    {
+      "epoch": 23,
+      "train_loss": 1.2357,
+      "val_loss": 1.2849,
+      "train_accuracy": 0.5073,
+      "val_accuracy": 0.5004,
+      "val_f1_macro": 0.4925,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 114.3,
+      "rss_mb": 188.15
+    },
+    {
+      "epoch": 24,
+      "train_loss": 1.2116,
+      "val_loss": 1.475,
+      "train_accuracy": 0.5242,
+      "val_accuracy": 0.4343,
+      "val_f1_macro": 0.4158,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 114.15,
+      "rss_mb": 183.98
+    },
+    {
+      "epoch": 25,
+      "train_loss": 1.2165,
+      "val_loss": 1.3345,
+      "train_accuracy": 0.5128,
+      "val_accuracy": 0.4822,
+      "val_f1_macro": 0.4609,
+      "learning_rate": 0.001,
+      "epoch_duration_sec": 116.59,
+      "rss_mb": 189.76
+    },
+    {
+      "epoch": 26,
+      "train_loss": 1.1972,
+      "val_loss": 1.4506,
+      "train_accuracy": 0.519,
+      "val_accuracy": 0.4434,
+      "val_f1_macro": 0.4152,
+      "learning_rate": 0.0005,
+      "epoch_duration_sec": 115.68,
+      "rss_mb": 189.79
+    },
+    {
+      "epoch": 27,
+      "train_loss": 1.1527,
+      "val_loss": 1.2866,
+      "train_accuracy": 0.5415,
+      "val_accuracy": 0.4951,
+      "val_f1_macro": 0.49,
+      "learning_rate": 0.0005,
+      "epoch_duration_sec": 116.79,
+      "rss_mb": 184.43
+    },
+    {
+      "epoch": 28,
+      "train_loss": 1.1481,
+      "val_loss": 1.305,
+      "train_accuracy": 0.5451,
+      "val_accuracy": 0.486,
+      "val_f1_macro": 0.4742,
+      "learning_rate": 0.0005,
+      "epoch_duration_sec": 116.63,
+      "rss_mb": 184.94
+    },
+    {
+      "epoch": 29,
+      "train_loss": 1.1309,
+      "val_loss": 1.2924,
+      "train_accuracy": 0.5595,
+      "val_accuracy": 0.5034,
+      "val_f1_macro": 0.4953,
+      "learning_rate": 0.0005,
+      "epoch_duration_sec": 116.58,
+      "rss_mb": 182.38
+    },
+    {
+      "epoch": 30,
+      "train_loss": 1.1264,
+      "val_loss": 1.3661,
+      "train_accuracy": 0.5508,
+      "val_accuracy": 0.4837,
+      "val_f1_macro": 0.4708,
+      "learning_rate": 0.00025,
+      "epoch_duration_sec": 127.8,
+      "rss_mb": 188.29
+    },
+    {
+      "epoch": 31,
+      "train_loss": 1.0982,
+      "val_loss": 1.2997,
+      "train_accuracy": 0.575,
+      "val_accuracy": 0.5034,
+      "val_f1_macro": 0.4952,
+      "learning_rate": 0.00025,
+      "epoch_duration_sec": 117.23,
+      "rss_mb": 183.81
+    },
+    {
+      "epoch": 32,
+      "train_loss": 1.0916,
+      "val_loss": 1.3089,
+      "train_accuracy": 0.5766,
+      "val_accuracy": 0.5004,
+      "val_f1_macro": 0.4888,
+      "learning_rate": 0.00025,
+      "epoch_duration_sec": 114.93,
+      "rss_mb": 184.48
+    }
+  ],
+  "trained_at_utc": "2026-12-18T12:37:00.464443+00:00"
+}

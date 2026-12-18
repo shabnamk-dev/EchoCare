@@ -23,6 +23,10 @@ from app.ml.constants import (
 )
 
 
+DEFAULT_MIN_RMS_ENERGY: float = 1e-4
+DEFAULT_MIN_PEAK_AMPLITUDE: float = 1e-3
+
+
 class AudioValidationError(ValueError):
     """Raised when an uploaded or input audio file fails validation or decoding."""
 
@@ -91,11 +95,42 @@ def _decode_with_pyav(file_path: Path) -> Tuple[np.ndarray, int]:
     return audio, sample_rate
 
 
+def validate_audio_signal_energy(
+    samples: np.ndarray,
+    min_rms_energy: float = DEFAULT_MIN_RMS_ENERGY,
+    min_peak_amplitude: float = DEFAULT_MIN_PEAK_AMPLITUDE,
+) -> tuple[float, float]:
+    """
+    Validate that audio is finite, non-empty, and not completely silent or near-silent.
+    Thresholds are tuned to reject dead/muted recordings while preserving quiet speech.
+    """
+    if samples.size == 0 or not np.all(np.isfinite(samples)):
+        raise AudioValidationError("Audio contains invalid or non-finite sample data.")
+
+    peak = float(np.max(np.abs(samples)))
+    rms = float(np.sqrt(np.mean(np.square(samples, dtype=np.float64))))
+
+    if peak <= 1e-6 or rms <= 1e-7:
+        raise AudioValidationError(
+            "Audio recording is completely silent. Please provide a recording with audible speech."
+        )
+
+    if (rms < min_rms_energy and peak < min_peak_amplitude) or rms < (min_rms_energy * 0.25):
+        raise AudioValidationError(
+            f"Audio recording is near-silent (rms={rms:.6f}, peak={peak:.6f}) and lacks sufficient speech energy."
+        )
+
+    return rms, peak
+
+
 def load_and_validate_audio(
     file_path: Path,
     target_sr: int = TARGET_SAMPLE_RATE,
     min_duration_sec: float = 0.5,
     max_duration_sec: float = 180.0,
+    min_rms_energy: float = DEFAULT_MIN_RMS_ENERGY,
+    min_peak_amplitude: float = DEFAULT_MIN_PEAK_AMPLITUDE,
+    check_silence: bool = True,
 ) -> Tuple[np.ndarray, int, float]:
     """
     Load an audio file, convert to mono at target_sr, and validate duration & integrity.
@@ -152,6 +187,13 @@ def load_and_validate_audio(
     if duration_sec > max_duration_sec:
         raise AudioValidationError(
             f"Audio duration ({duration_sec:.2f}s) exceeds maximum allowed ({max_duration_sec:.2f}s)."
+        )
+
+    if check_silence:
+        validate_audio_signal_energy(
+            audio,
+            min_rms_energy=min_rms_energy,
+            min_peak_amplitude=min_peak_amplitude,
         )
 
     return audio, target_sr, duration_sec

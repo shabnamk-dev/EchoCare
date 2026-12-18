@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from typing import Annotated
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.databases.connection import check_database_connection, ensure_database_indexes
+from app.ml.emosense import EmoSenseEngine
 from app.routes.analysis import get_emosense_engine, router as analysis_router
 from app.routes.history import router as history_router
 from app.routes.journal import router as journal_router
@@ -49,9 +51,11 @@ app.include_router(journal_router)
 
 
 @app.get("/", tags=["System"])
-def home() -> dict:
+def home(
+    engine: Annotated[EmoSenseEngine, Depends(get_emosense_engine)],
+) -> dict:
     """Service welcome and API overview."""
-    model_status = get_emosense_engine().get_status()
+    model_status = engine.get_status()
     return {
         "message": "Welcome to EchoCare!",
         "status": "Running",
@@ -63,9 +67,11 @@ def home() -> dict:
 
 
 @app.get("/health", tags=["System"])
-def health_check() -> dict:
+def health_check(
+    engine: Annotated[EmoSenseEngine, Depends(get_emosense_engine)],
+) -> dict:
     """Check MongoDB connectivity and EmoSense model readiness."""
-    model_status = get_emosense_engine().get_status()
+    model_status = engine.get_status()
     try:
         check_database_connection()
         return {

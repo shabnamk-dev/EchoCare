@@ -33,6 +33,7 @@ from app.ml.moodmirror import run_moodmirror_analysis  # noqa: E402
 from app.ml.svm_model import (  # noqa: E402
     EmoSenseSVMPredictor,
     ModelNotTrainedError,
+    build_speaker_grouped_cv_splits,
     train_svm_model,
 )
 
@@ -227,3 +228,188 @@ def test_svm_cnn_training_inference_and_moodmirror_timeline(tmp_path: Path) -> N
     short_samples = samples_long[:TARGET_SAMPLE_RATE]
     mm_short = run_moodmirror_analysis(short_samples, sr_long, engine=engine)
     assert mm_short["segment_count"] == 1
+
+
+def test_silence_and_quiet_speech_validation(tmp_path: Path) -> None:
+    sr = TARGET_SAMPLE_RATE
+    n_samples = int(sr * 1.5)
+
+    # 1. Completely silent audio rejected
+    silent_wav = tmp_path / "silent.wav"
+    sf.write(str(silent_wav), np.zeros(n_samples, dtype=np.float32), sr)
+    with pytest.raises(AudioValidationError, match="silent"):
+        load_and_validate_audio(silent_wav)
+
+    # 2. Near-silent noise floor rejected
+    rng = np.random.default_rng(123)
+    near_silent_wav = tmp_path / "near_silent.wav"
+    sf.write(str(near_silent_wav), rng.normal(0.0, 1e-5, size=n_samples).astype(np.float32), sr)
+    with pytest.raises(AudioValidationError, match="near-silent"):
+        load_and_validate_audio(near_silent_wav)
+
+    # 3. Non-finite samples rejected
+    bad_float_wav = tmp_path / "nonfinite.wav"
+    nan_wave = np.full(n_samples, np.nan, dtype=np.float32)
+    sf.write(str(bad_float_wav), nan_wave, sr, subtype="FLOAT")
+    with pytest.raises(AudioValidationError):
+        load_and_validate_audio(bad_float_wav)
+
+    # 4. Legitimate quiet speech (comparable to quietest RAVDESS samples: rms ~0.0007, peak ~0.007) accepted
+    t = np.linspace(0.0, 1.5, n_samples, endpoint=False, dtype=np.float32)
+    quiet_speech = (0.007 * np.sin(2.0 * np.pi * 210.0 * t)).astype(np.float32)
+    quiet_wav = tmp_path / "quiet_speech.wav"
+    sf.write(str(quiet_wav), quiet_speech, sr)
+    loaded_q, loaded_sr, dur_q = load_and_validate_audio(quiet_wav)
+    assert loaded_sr == sr and 1.4 <= dur_q <= 1.6
+    assert loaded_q.size == n_samples
+
+    # 5. Normal speech accepted
+    normal_wav = tmp_path / "normal_speech.wav"
+    _write_sine_wav(normal_wav, 250.0, duration_sec=1.5, sr=sr)
+    loaded_n, _, _ = load_and_validate_audio(normal_wav)
+    assert loaded_n.size == n_samples
+
+
+def test_speaker_grouped_calibration_prevents_speaker_leakage_and_reloads(tmp_path: Path) -> None:
+    rng = np.random.default_rng(99)
+    feat_dim = len(get_svm_feature_names())
+
+    # 10 distinct speakers in training, 4 in val, 4 in test
+    def make_grouped_split(speaker_ids: list[str], samples_per_speaker: int = 12):
+        xs, ys, spks = [], [], []
+        for spk_idx, spk in enumerate(speaker_ids):
+            for i in range(samples_per_speaker):
+                cls_idx = i % len(TARGET_EMOTIONS)
+                vec = np.full(feat_dim, float(cls_idx), dtype=np.float32) + rng.normal(
+                    0.0, 0.3, size=feat_dim
+                ).astype(np.float32)
+                xs.append(vec)
+                ys.append(TARGET_EMOTIONS[cls_idx])
+                spks.append(spk)
+        return np.stack(xs), np.array(ys), np.array(spks)
+
+    train_spks_list = [f"spk_tr_{i}" for i in range(10)]
+    X_tr, y_tr, spk_tr = make_grouped_split(train_spks_list)
+    X_va, y_va, _ = make_grouped_split([f"spk_va_{i}" for i in range(4)])
+    X_te, y_te, _ = make_grouped_split([f"spk_te_{i}" for i in range(4)])
+
+    # Check every fold from build_speaker_grouped_cv_splits has zero speaker overlap
+    cv_splits, desc, info = build_speaker_grouped_cv_splits(X_tr, y_tr, spk_tr, requested_folds=5)
+    assert info["speaker_grouped"] is True
+    assert info["cv_strategy"] == "StratifiedGroupKFold"
+    assert info["speaker_leakage_verified_in_all_folds"] is True
+    assert "Pipeline(StandardScaler+SVC)" in desc
+    assert len(cv_splits) == 5
+
+    for tr_idx, cal_idx in cv_splits:
+        assert set(spk_tr[tr_idx]).isdisjoint(set(spk_tr[cal_idx]))
+
+    svm_path = tmp_path / "svm_grouped.joblib"
+    svm_meta = tmp_path / "svm_grouped_meta.json"
+    reports_dir = tmp_path / "reports"
+
+    meta = train_svm_model(
+        X_tr, y_tr, X_va, y_va, X_te, y_te,
+        model_output_path=svm_path,
+        metadata_output_path=svm_meta,
+        reports_dir=reports_dir,
+        c_candidates=(1.0,),
+        train_speakers=spk_tr,
+    )
+    assert meta["calibration_info"]["speaker_grouped"] is True
+    assert meta["calibration_info"]["speaker_leakage_verified_in_all_folds"] is True
+
+    # Reload model and verify StandardScaler is inside the calibrated estimator + predict_proba works
+    reloaded = EmoSenseSVMPredictor(svm_path, svm_meta)
+    assert reloaded.is_available
+    calibrated_model = reloaded._pipeline
+    assert hasattr(calibrated_model, "calibrated_classifiers_")
+    inner_est = calibrated_model.calibrated_classifiers_[0].estimator
+    assert "scaler" in inner_est.named_steps and "svm" in inner_est.named_steps
+
+    pred = reloaded.predict_from_features(X_te[0])
+    assert pred["predicted_emotion"] in TARGET_EMOTIONS
+    prob_sum = sum(pred["probabilities"].values())
+    assert 0.99 <= prob_sum <= 1.01
+
+
+def test_optional_pytorch_and_cnn_checkpoint_fallback_behavior(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    rng = np.random.default_rng(11)
+    feat_dim = len(get_svm_feature_names())
+
+    def make_split(n: int):
+        sx, cx, y = [], [], []
+        for i in range(n):
+            c = i % len(TARGET_EMOTIONS)
+            sx.append(np.full(feat_dim, float(c), dtype=np.float32) + rng.normal(0, 0.2, feat_dim).astype(np.float32))
+            cx.append(np.full((1, N_MELS, CNN_TARGET_FRAMES), float(c) * 0.3, dtype=np.float32) + rng.normal(0, 0.1, (1, N_MELS, CNN_TARGET_FRAMES)).astype(np.float32))
+            y.append(TARGET_EMOTIONS[c])
+        return np.stack(sx), np.stack(cx), np.array(y)
+
+    sx_tr, cx_tr, y_tr = make_split(24)
+    sx_va, cx_va, y_va = make_split(12)
+    sx_te, cx_te, y_te = make_split(12)
+
+    svm_path = tmp_path / "svm.joblib"
+    svm_meta = tmp_path / "svm.json"
+    cnn_path = tmp_path / "cnn.pt"
+    cnn_meta = tmp_path / "cnn.json"
+    reports = tmp_path / "reports"
+
+    train_svm_model(sx_tr, y_tr, sx_va, y_va, sx_te, y_te, svm_path, svm_meta, reports, c_candidates=(1.0,))
+    train_cnn_model(cx_tr, y_tr, cx_va, y_va, cx_te, y_te, cnn_path, cnn_meta, reports, epochs=2, batch_size=12)
+
+    # 1. Both PyTorch and CNN checkpoint available -> both models ready
+    both_engine = EmoSenseEngine(svm_path, svm_meta, cnn_path, cnn_meta)
+    both_status = both_engine.get_status()
+    assert both_status["any_ready"] is True
+    assert both_status["both_ready"] is True
+    assert both_status["svm"]["available"] is True
+    assert both_status["cnn"]["available"] is True
+
+    # 2. CNN checkpoint missing -> SVM-only operation
+    missing_cnn_engine = EmoSenseEngine(svm_path, svm_meta, tmp_path / "absent.pt", tmp_path / "absent.json")
+    missing_status = missing_cnn_engine.get_status()
+    assert missing_status["any_ready"] is True
+    assert missing_status["both_ready"] is False
+    assert missing_status["svm"]["available"] is True
+    assert missing_status["cnn"]["available"] is False
+
+    # 3. PyTorch unavailable + CNN checkpoint present -> graceful SVM-only fallback + warning log
+    import builtins
+
+    real_import = builtins.__import__
+
+    def import_without_torch(name, globals=None, locals=None, fromlist=(), level=0):
+        if name == "torch" or name.startswith("torch."):
+            raise ModuleNotFoundError("No module named 'torch'", name="torch")
+        return real_import(name, globals, locals, fromlist, level)
+
+    with caplog.at_level("WARNING", logger="echocare.emosense"):
+        with monkeypatch.context() as mp:
+            mp.setattr(builtins, "__import__", import_without_torch)
+            fallback_engine = EmoSenseEngine(svm_path, svm_meta, cnn_path, cnn_meta)
+
+    assert any("PyTorch is unavailable" in rec.message for rec in caplog.records)
+    fb_status = fallback_engine.get_status()
+    assert fb_status["any_ready"] is True
+    assert fb_status["both_ready"] is False
+    assert fb_status["svm"]["available"] is True
+    assert fb_status["cnn"]["available"] is False
+    assert "PyTorch is not installed" in fb_status["cnn"]["reason"]
+
+    # SVM inference still succeeds when CNN is unavailable
+    t = np.linspace(0.0, 1.5, int(TARGET_SAMPLE_RATE * 1.5), endpoint=False, dtype=np.float32)
+    wave = (0.25 * np.sin(2.0 * np.pi * 220.0 * t)).astype(np.float32)
+    preds = fallback_engine.predict_segment(wave, TARGET_SAMPLE_RATE)
+    assert preds["svm"] is not None
+    assert preds["svm"]["predicted_emotion"] in TARGET_EMOTIONS
+    assert preds["cnn"] is None
+
+    # 4. Corrupted CNN checkpoint (with PyTorch available) must still raise rather than hide error
+    bad_cnn_path = tmp_path / "corrupt_cnn.pt"
+    bad_cnn_path.write_bytes(b"not-a-valid-pytorch-checkpoint")
+    with pytest.raises(Exception):
+        EmoSenseEngine(svm_path, svm_meta, bad_cnn_path, cnn_meta)

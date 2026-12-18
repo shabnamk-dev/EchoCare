@@ -47,6 +47,8 @@ class Settings:
     MAX_UPLOAD_SIZE_BYTES: int = int(MAX_UPLOAD_SIZE_MB * 1024 * 1024)
     MIN_AUDIO_DURATION_SEC: float = float(os.getenv("MIN_AUDIO_DURATION_SEC", "0.5"))
     MAX_AUDIO_DURATION_SEC: float = float(os.getenv("MAX_AUDIO_DURATION_SEC", "180.0"))
+    MIN_AUDIO_RMS_ENERGY: float = float(os.getenv("MIN_AUDIO_RMS_ENERGY", "0.0001"))
+    MIN_AUDIO_PEAK_AMPLITUDE: float = float(os.getenv("MIN_AUDIO_PEAK_AMPLITUDE", "0.001"))
 
     SVM_MODEL_PATH: Path = _resolve_path(
         "SVM_MODEL_PATH", "backend/trained_models/svm_emotion_pipeline.joblib"

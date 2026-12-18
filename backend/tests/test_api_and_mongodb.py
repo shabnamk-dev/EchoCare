@@ -127,6 +127,17 @@ def test_invalid_upload_and_missing_models_rejected_honestly(test_db, tmp_path: 
             )
             assert res_corrupt.status_code == 400
 
+            # 2b. Silent wav rejected
+            buf_silent = io.BytesIO()
+            sf.write(buf_silent, np.zeros(TARGET_SAMPLE_RATE * 2, dtype=np.float32), TARGET_SAMPLE_RATE, format="WAV")
+            buf_silent.seek(0)
+            res_silent = client_http.post(
+                "/api/analyze",
+                files={"file": ("silent.wav", buf_silent, "audio/wav")},
+            )
+            assert res_silent.status_code == 400
+            assert "silent" in res_silent.json()["detail"].lower()
+
             # 3. Valid wav when models are missing returns honest 503 (never fake predictions)
             wav_bytes = _make_wav_bytes(2.0)
             res_untrained = client_http.post(
@@ -216,5 +227,75 @@ def test_full_analyze_history_audio_and_cascade_delete(
 
             # Clean up journal entry
             assert client_http.delete(f"/api/journal/{entry_id}").status_code == 200
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_api_status_health_and_analyze_under_svm_only_pytorch_fallback(
+    test_db, temp_trained_engine: EmoSenseEngine, tmp_path: Path, monkeypatch
+) -> None:
+    import builtins
+
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
+    monkeypatch.setattr(settings, "UPLOAD_DIR", upload_dir)
+
+    real_import = builtins.__import__
+
+    def import_without_torch(name, globals=None, locals=None, fromlist=(), level=0):
+        if name == "torch" or name.startswith("torch."):
+            raise ModuleNotFoundError("No module named 'torch'", name="torch")
+        return real_import(name, globals, locals, fromlist, level)
+
+    svm_path = temp_trained_engine.svm.model_path
+    svm_meta = temp_trained_engine.svm.metadata_path
+    cnn_path = temp_trained_engine._cnn_model_path
+    cnn_meta = temp_trained_engine._cnn_metadata_path
+
+    # 1. Dual-model API check
+    repo = EchoCareRepository(test_db)
+    app.dependency_overrides[get_emosense_engine] = lambda: temp_trained_engine
+    app.dependency_overrides[get_repository] = lambda: repo
+    try:
+        with TestClient(app) as client_http:
+            h_both = client_http.get("/health").json()
+            s_both = client_http.get("/api/models/status").json()
+            assert h_both["models"] == {"svm_ready": True, "cnn_ready": True, "any_ready": True}
+            assert s_both["both_ready"] is True
+    finally:
+        app.dependency_overrides.clear()
+
+    # 2. PyTorch unavailable + CNN checkpoint present -> SVM-only API still operational
+    with monkeypatch.context() as mp:
+        mp.setattr(builtins, "__import__", import_without_torch)
+        svm_only_engine = EmoSenseEngine(svm_path, svm_meta, cnn_path, cnn_meta)
+
+    app.dependency_overrides[get_emosense_engine] = lambda: svm_only_engine
+    app.dependency_overrides[get_repository] = lambda: repo
+    try:
+        with TestClient(app) as client_http:
+            h_svm = client_http.get("/health").json()
+            s_svm = client_http.get("/api/models/status").json()
+            assert h_svm["status"] == "healthy"
+            assert h_svm["models"] == {"svm_ready": True, "cnn_ready": False, "any_ready": True}
+            assert s_svm["any_ready"] is True
+            assert s_svm["both_ready"] is False
+            assert s_svm["svm"]["available"] is True
+            assert s_svm["cnn"]["available"] is False
+
+            wav_bytes = _make_wav_bytes(duration_sec=2.8)
+            res = client_http.post(
+                "/api/analyze",
+                files={"file": ("svm_only.wav", wav_bytes, "audio/wav")},
+                data={"title": "SVM Only Fallback"},
+            )
+            assert res.status_code == 200, res.text
+            body = res.json()
+            assert body["analysis"]["svm_summary"]["model"] == "SVM"
+            assert body["analysis"]["cnn_summary"] is None
+            assert body["analysis"]["model_comparison"]["both_available"] is False
+
+            rec_id = body["recording"]["recording_id"]
+            assert client_http.delete(f"/api/history/{rec_id}").status_code == 200
     finally:
         app.dependency_overrides.clear()
